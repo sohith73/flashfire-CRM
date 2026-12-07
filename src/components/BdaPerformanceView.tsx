@@ -5,6 +5,7 @@ import { usePlanConfig, type PlanName } from '../context/PlanConfigContext';
 import { format, parseISO } from 'date-fns';
 import StatusHistoryPopover, { type StatusHistoryEntry } from './StatusHistoryPopover';
 import { formatRelativeTime } from '../utils/relativeTime';
+import LoadError from './LoadError';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.flashfirejobs.com';
 type BookingStatus = 'paid' | 'scheduled' | 'completed';
@@ -187,9 +188,7 @@ function BdaPerformanceContent() {
   if (error && !data) {
     return (
       <div className="p-6">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">
-          {error}
-        </div>
+        <LoadError message="Couldn't load performance data right now. Please try again." onRetry={fetchPerformance} />
       </div>
     );
   }

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, FileText, Loader2, Phone, PhoneIncoming, Pho
 import { useCrmAuth } from '../auth/CrmAuthContext';
 import CallButton from './CallButton';
 import CallerIdSelector from './CallerIdSelector';
+import LoadError from './LoadError';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.flashfirejobs.com';
 
@@ -246,9 +247,7 @@ export default function PhoneCallsView() {
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">
-          {error}
-        </div>
+        <LoadError message="Couldn't load calls right now. Please try again." onRetry={fetchRows} retrying={loading} />
       )}
 
       {/* No-show leads never called — surfaces the gap so the BDA can follow up. */}

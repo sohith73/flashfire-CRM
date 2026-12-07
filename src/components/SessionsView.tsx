@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Monitor, RefreshCcw, ShieldOff } from 'lucide-react';
 import { useCrmAuth } from '../auth/CrmAuthContext';
+import LoadError from './LoadError';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.flashfirejobs.com';
 
@@ -106,10 +107,7 @@ export default function SessionsView() {
       )}
 
       {error && !loading && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center">
-          <p className="text-rose-700 font-semibold text-sm">{error}</p>
-          <button onClick={fetchSessions} className="mt-3 text-rose-600 text-xs underline">Retry</button>
-        </div>
+        <LoadError message="Couldn't load sessions right now. Please try again." onRetry={fetchSessions} />
       )}
 
       {!loading && !error && (

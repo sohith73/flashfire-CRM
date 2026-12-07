@@ -1308,7 +1308,7 @@ export default function UnifiedDataView({ onOpenEmailCampaign, onOpenWhatsAppCam
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
         <AlertTriangle className="text-rose-500" size={48} />
-        <p className="text-lg font-semibold text-rose-600">{error}</p>
+        <p className="text-lg font-semibold text-rose-600">Couldn't load this right now. Please try again.</p>
         <button
           onClick={() => {
             setError(null);

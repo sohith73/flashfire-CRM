@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, RefreshCcw } from 'lucide-react';
 import { useCrmAuth } from '../auth/CrmAuthContext';
+import LoadError from './LoadError';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.flashfirejobs.com';
 
@@ -192,7 +193,7 @@ export default function FunnelTable() {
           Stripe payments could not be loaded ({data.stripeError}), so Paid and Revenue show 0.
         </div>
       )}
-      {error && <div className="m-5 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-600">{error}</div>}
+      {error && <LoadError className="m-5" message="Couldn't load the funnel right now. Please try again." onRetry={load} retrying={loading} />}
 
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">

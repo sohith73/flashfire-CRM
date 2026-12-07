@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, RefreshCcw, ChevronLeft, ChevronRight, Lock, Plus, Pencil, Trash2, X, Zap, Users, TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
 import { useCrmAuth } from '../auth/CrmAuthContext';
+import LoadError from './LoadError';
 
 const STRIPE_DATA_PASSWORD = 'flashfire@1122334455';
 
@@ -586,10 +587,7 @@ export default function StripeDataView() {
       )}
 
       {error && !loading && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center">
-          <p className="text-rose-700 font-semibold text-sm">{error}</p>
-          <button onClick={fetchData} className="mt-3 text-rose-600 text-xs underline">Retry</button>
-        </div>
+        <LoadError message="Couldn't load Stripe data right now. Please try again." onRetry={fetchData} />
       )}
 
       {data && !error && (
