@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Activity, AlertCircle, ChevronDown, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import { useCrmAuth } from '../auth/CrmAuthContext';
+import LoadError from './LoadError';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.flashfirejobs.com';
 const PAGE_SIZE = 50;
@@ -423,10 +424,7 @@ export default function ActivityLogView() {
       {/* Feed */}
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         {error && (
-          <div className="m-4 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2">
-            <AlertCircle size={16} className="text-red-600" />
-            <p className="text-red-700 text-sm font-semibold">{error}</p>
-          </div>
+          <LoadError className="m-4" message="Couldn't load activity right now. Please try again." onRetry={() => fetchLogs(null)} retrying={loading} />
         )}
 
         {loading && logs.length === 0 ? (

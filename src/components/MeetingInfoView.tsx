@@ -16,6 +16,7 @@ import {
 import { legacyToAttendance } from './attendance/legacy';
 import { isCrmAdminUser } from './attendance/deductionHelpers';
 import { useTrackedBdas } from '../api/attendanceAdmin';
+import LoadError from './LoadError';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.flashfirejobs.com';
 const DEFAULT_PAGE_SIZE = 15;
@@ -353,7 +354,7 @@ export default function MeetingInfoView() {
       </div>
 
       {error && (
-        <div className="bg-orange-50 border border-orange-200 p-4 text-orange-700">{error}</div>
+        <LoadError message="Couldn't load meetings right now. Please try again." onRetry={fetchData} retrying={loading} />
       )}
 
       <div className="overflow-hidden bg-white border border-slate-200 rounded-lg shadow-sm">

@@ -55,6 +55,7 @@ import { isStatusLockedForUser, statusLockMessage } from '../utils/statusLock';
 import { currencySymbol, formatPlanPrice } from '../utils/currency';
 import { CallChip, TranscriptLink } from './attendance/AttendanceCells';
 import type { CallSummary, TranscriptRef } from '../types/attendance';
+import LoadError from './LoadError';
 
 const QualifiedLeadsGraphs = lazy(() => import('./QualifiedLeadsGraphs'));
 
@@ -2075,9 +2076,7 @@ export default function LeadsView({
       )}
 
       {error && (
-        <div className="bg-orange-50 border border-orange-200  p-4 text-orange-700">
-          {error}
-        </div>
+        <LoadError message="Couldn't load leads right now. Please try again." onRetry={() => fetchLeads(bookingsPage)} retrying={refreshing} />
       )}
 
       {!editable && (
