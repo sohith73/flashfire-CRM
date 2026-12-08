@@ -273,6 +273,29 @@ describe('MarkAbsentDialog as an admin', () => {
     expect(within(dialog).getByRole('checkbox', { name: /Already Done/ })).not.toBeChecked();
   });
 
+  it('explains why nothing can be marked when every call is blocked, and what to do for a fined one', async () => {
+    const fined: AbsenceCandidate = { ...candidateAllocation2, refId: 'alloc_fined', clientName: 'Already Done', blockedReason: 'fined' };
+    const canceled: AbsenceCandidate = { ...candidateAllocation2, refId: 'alloc_cx', clientName: 'Called Off', blockedReason: 'canceled' };
+    install({ ...routes(), 'GET /api/crm/absences/candidates': candidatesFor([fined, canceled]) });
+    renderDialog({ admin: true });
+    const dialog = await screen.findByRole('dialog', { name: /mark absent/i });
+    const note = await within(dialog).findByTestId('none-markable');
+    expect(note).toHaveTextContent('None of these 2 calls can be marked.');
+    expect(note).toHaveTextContent('1 already fined, 1 canceled');
+    expect(within(dialog).getByText(/use Waive on that row in the Deductions table/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/the meeting was canceled/i)).toBeInTheDocument();
+    expect(within(dialog).queryByTestId('pick-hint')).not.toBeInTheDocument();
+  });
+
+  it('tells the admin to tick a call while Mark absent is still off', async () => {
+    install(routes());
+    renderDialog({ admin: true });
+    const dialog = await screen.findByRole('dialog', { name: /mark absent/i });
+    expect(await within(dialog).findByTestId('pick-hint')).toHaveTextContent('Tick at least one call');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Tomasz Kowalczyk/ }));
+    expect(within(dialog).queryByTestId('pick-hint')).not.toBeInTheDocument();
+  });
+
   it('shows an empty state with the 30 day rule', async () => {
     install({ ...routes(), 'GET /api/crm/absences/candidates': candidatesFor([]) });
     renderDialog({ admin: true });

@@ -64,6 +64,15 @@ const BLOCKED_LABEL: Record<NonNullable<AbsenceCandidate['blockedReason']>, stri
   rescheduled: 'Rescheduled',
 };
 
+/** Plain-language reason a call cannot be marked, with what to do instead. */
+const BLOCKED_HELP: Record<NonNullable<AbsenceCandidate['blockedReason']>, string> = {
+  fined: 'Already has a fine. To remove the charge, use Waive on that row in the Deductions table.',
+  reported: 'A report is already open for this call. Decide it under Pending reports.',
+  leave: 'The BDA is on approved leave that day.',
+  canceled: 'The meeting was canceled, so there is nothing to mark.',
+  rescheduled: 'The meeting was rescheduled, so it is not an absence.',
+};
+
 function CallPicker({
   token,
   admin,
@@ -273,6 +282,7 @@ function CallPicker({
                           )}
                         </span>
                         {c.detail && <span className="block truncate text-xs text-slate-500">{c.detail}</span>}
+                        {c.blockedReason && <span className="block text-xs text-slate-600">{BLOCKED_HELP[c.blockedReason]}</span>}
                         {c.kind === 'allocation' && <CallCheckChip check={c.callCheck} status="scheduled" callAt={c.callStart} now={new Date()} />}
                       </span>
                     </label>
@@ -288,6 +298,27 @@ function CallPicker({
             : ''}
         </p>
       </div>
+
+      {!query.isPending && !query.isError && !backwards && listed.length > 0 && candidates.length === 0 && (
+        <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="none-markable">
+          None of these {listed.length} calls can be marked.{' '}
+          {Object.entries(
+            listed.reduce<Record<string, number>>((acc, c) => {
+              if (c.blockedReason) acc[c.blockedReason] = (acc[c.blockedReason] ?? 0) + 1;
+              return acc;
+            }, {}),
+          )
+            .map(([k, n]) => `${n} ${BLOCKED_LABEL[k as keyof typeof BLOCKED_LABEL].toLowerCase()}`)
+            .join(', ')}
+          . Try other dates, or open the Deductions table to waive a fine that already exists.
+        </p>
+      )}
+
+      {candidates.length > 0 && selected.size === 0 && (
+        <p role="note" className="text-xs text-slate-600" data-testid="pick-hint">
+          Tick at least one call to turn on Mark absent.
+        </p>
+      )}
 
       {[...selected.values()].some((c) => c.upcoming) && (
         <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="upcoming-warning">
