@@ -73,18 +73,29 @@ const BLOCKED_HELP: Record<NonNullable<AbsenceCandidate['blockedReason']>, strin
   rescheduled: 'The meeting was rescheduled, so it is not an absence.',
 };
 
+const WAIVABLE_FINE = ['active', 'needs_review', 'shadow'];
+
+/** A call is blocked unless "Waive the fee" is ticked and the block is just an existing fine that can still be waived. */
+function blockedFor(c: AbsenceCandidate, waive: boolean): AbsenceCandidate['blockedReason'] {
+  if (!c.blockedReason) return null;
+  if (waive && c.blockedReason === 'fined' && c.fineStatus && WAIVABLE_FINE.includes(c.fineStatus)) return null;
+  return c.blockedReason;
+}
+
 function CallPicker({
   token,
   admin,
   defaultBdaEmail,
   selected,
   onChange,
+  waive,
 }: {
   token: string | null;
   admin: boolean;
   defaultBdaEmail: string;
   selected: Map<string, AbsenceCandidate>;
   onChange: (next: Map<string, AbsenceCandidate>) => void;
+  waive: boolean;
 }) {
   const [kind, setKind] = useState<AbsenceKind>('allocation');
   const [bdaEmail, setBdaEmail] = useState(defaultBdaEmail);
@@ -101,7 +112,7 @@ function CallPicker({
   const backwards = Boolean(from && to && from > to);
   const query = useAbsenceCandidates(token, { kind, bdaEmail: admin ? bdaEmail : '', q, from, to }, !backwards);
   const listed = query.data?.candidates ?? [];
-  const candidates = listed.filter((c) => !c.blockedReason);
+  const candidates = listed.filter((c) => !blockedFor(c, waive));
   const shownSelected = candidates.filter((c) => selected.has(candidateKey(c))).length;
   const allShown = candidates.length > 0 && shownSelected === candidates.length;
   const atLimit = selected.size >= BATCH_MAX;
@@ -248,7 +259,9 @@ function CallPicker({
             <ul className={`max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 ${settling || query.isFetching ? 'opacity-60' : ''}`}>
               {listed.map((c) => {
                 const checked = selected.has(candidateKey(c));
-                const why = c.blockedReason ? BLOCKED_LABEL[c.blockedReason] : null;
+                const reason = blockedFor(c, waive);
+                const why = reason ? BLOCKED_LABEL[reason] : null;
+                const willWaive = !reason && Boolean(c.blockedReason);
                 const blocked = Boolean(why) || (!checked && atLimit);
                 return (
                   <li key={`${c.kind}-${c.refId}`}>
@@ -282,7 +295,22 @@ function CallPicker({
                           )}
                         </span>
                         {c.detail && <span className="block truncate text-xs text-slate-500">{c.detail}</span>}
-                        {c.blockedReason && <span className="block text-xs text-slate-600">{BLOCKED_HELP[c.blockedReason]}</span>}
+                        {willWaive && (
+                          <span className="block text-xs font-medium text-emerald-700" data-testid="will-waive">
+                            Already fined. Marking this waives the existing fine.
+                          </span>
+                        )}
+                        {reason && (
+                          <span className="block text-xs text-slate-600">
+                            {reason === 'fined' && c.fineStatus === 'waived'
+                              ? 'This fine is already waived.'
+                              : reason === 'fined' && c.fineStatus === 'voided'
+                                ? 'This fine was voided, so there is nothing to waive.'
+                                : reason === 'fined'
+                                  ? 'Already has a fine. Tick "Waive the fee" below to waive it, or use Waive in the Deductions table.'
+                                  : BLOCKED_HELP[reason]}
+                          </span>
+                        )}
                         {c.kind === 'allocation' && <CallCheckChip check={c.callCheck} status="scheduled" callAt={c.callStart} now={new Date()} />}
                       </span>
                     </label>
@@ -304,7 +332,8 @@ function CallPicker({
           None of these {listed.length} calls can be marked.{' '}
           {Object.entries(
             listed.reduce<Record<string, number>>((acc, c) => {
-              if (c.blockedReason) acc[c.blockedReason] = (acc[c.blockedReason] ?? 0) + 1;
+              const r = blockedFor(c, waive);
+              if (r) acc[r] = (acc[r] ?? 0) + 1;
               return acc;
             }, {}),
           )
@@ -368,12 +397,14 @@ export default function MarkAbsentDialog({ token, admin, target, defaultBdaEmail
   const [picked, setPicked] = useState<Map<string, AbsenceCandidate>>(new Map());
   const create = useCreateAbsence(token);
   const createMany = useCreateAbsenceBatch(token);
+  const [waive, setWaive] = useState(false);
   const count = target ? 1 : picked.size;
 
-  async function submit(reason: string, { waive }: { waive: boolean }) {
+  async function submit(reason: string) {
     if (target) {
       const { report } = await withFriendlyError(create.mutateAsync({ kind: target.kind, refId: target.refId, reason, ...(waive ? { waive } : {}) }));
-      onDone({ saved: [report], failed: [] });
+      // With "Waive the fee" on a call that was already fined, the server waives that fine and files no new report.
+      onDone(report ? { saved: [report], failed: [] } : { saved: [], failed: [], waivedExisting: 1 });
       return;
     }
     if (picked.size === 0) throw new Error('Choose at least one call first.');
@@ -381,12 +412,13 @@ export default function MarkAbsentDialog({ token, admin, target, defaultBdaEmail
     const res = await withFriendlyError(createMany.mutateAsync({ items: items.map((c) => ({ kind: c.kind, refId: c.refId })), reason, ...(waive ? { waive } : {}) }));
     const names = new Map(items.map((c) => [candidateKey(c), c.clientName]));
     const saved = res.results.flatMap((r) => (r.ok && r.report ? [r.report] : []));
+    const waivedExisting = res.results.filter((r) => r.ok && r.existingFine).length;
     const failed = res.results.flatMap((r) =>
       r.ok ? [] : [{ clientName: names.get(candidateKey(r)) ?? 'A call', message: refusalMessage(r.error) }],
     );
     // Nothing went through: keep the dialog open with the reasons, so the person can fix the selection and retry.
-    if (saved.length === 0) throw new Error(failed.map((f) => `${f.clientName}: ${f.message}`).join(' ') || 'Nothing was saved.');
-    onDone({ saved, failed });
+    if (saved.length === 0 && waivedExisting === 0) throw new Error(failed.map((f) => `${f.clientName}: ${f.message}`).join(' ') || 'Nothing was saved.');
+    onDone({ saved, failed, waivedExisting });
   }
 
   const subject = target
@@ -409,10 +441,12 @@ export default function MarkAbsentDialog({ token, admin, target, defaultBdaEmail
       returnFocusTo={returnFocusTo}
       canSubmit={count > 0}
       confirmLabel={confirmLabel}
+      waiveFee={waive}
+      onWaiveFeeChange={setWaive}
       focusReason={Boolean(target)}
       size={target ? 'md' : 'lg'}
     >
-      {!target && <CallPicker token={token} admin={admin} defaultBdaEmail={admin ? defaultBdaEmail : ''} selected={picked} onChange={setPicked} />}
+      {!target && <CallPicker token={token} admin={admin} defaultBdaEmail={admin ? defaultBdaEmail : ''} selected={picked} onChange={setPicked} waive={waive} />}
     </WaiveDialog>
   );
 }
