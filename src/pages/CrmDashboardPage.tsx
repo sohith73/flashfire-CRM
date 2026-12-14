@@ -27,7 +27,9 @@ import {
   Receipt,
   CalendarDays,
   PhoneForwarded,
+  Gift,
 } from 'lucide-react';
+import { isCrmAdminUser } from '../components/attendance/deductionHelpers';
 import type { EmailPrefillPayload } from '../types/emailPrefill';
 import type { WhatsAppPrefillPayload } from '../types/whatsappPrefill';
 import { useCrmAuth } from '../auth/CrmAuthContext';
@@ -63,6 +65,7 @@ const PayrollView = React.lazy(() => import('../components/PayrollView'));
 const DeductionsView = React.lazy(() => import('../components/attendance/DeductionsView'));
 const LeaveRequestsView = React.lazy(() => import('../components/attendance/LeaveRequestsView'));
 const SalesAllocationView = React.lazy(() => import('../components/salesAllocation/SalesAllocationView'));
+const AnniversaryView = React.lazy(() => import('../components/AnniversaryView'));
 
 function TabSpinner() {
   return (
@@ -75,15 +78,19 @@ function TabSpinner() {
 }
 
 
-type Tab = 'sales_allocation' | 'campaigns' | 'emails' | 'whatsapp' | 'analytics' | 'data' | 'workflows' | 'leads' | 'qualified_leads' | 'claim_leads' | 'claim_leads_02' | 'call_leads' | 'meeting_links' | 'meta_leads' | 'activity' | 'graphs' | 'graphs02' | 'graphs03' | 'stripe_data' | 'phone' | 'email_templates' | 'payment_links' | 'payroll' | 'deductions' | 'leave';
+type Tab = 'sales_allocation' | 'campaigns' | 'emails' | 'whatsapp' | 'analytics' | 'data' | 'workflows' | 'leads' | 'qualified_leads' | 'claim_leads' | 'claim_leads_02' | 'call_leads' | 'meeting_links' | 'meta_leads' | 'activity' | 'graphs' | 'graphs02' | 'graphs03' | 'stripe_data' | 'phone' | 'email_templates' | 'payment_links' | 'payroll' | 'deductions' | 'leave' | 'anniversary';
 
 const TAB_CONFIG: Array<{
   tab: Tab;
   /** null: every signed-in user sees it (the server scopes the data to the caller). */
   permission: CrmPermission | null;
+  /** Only admins see it, and it is where they land. The server enforces the same rule. */
+  adminOnly?: boolean;
   label: string;
   icon: ComponentType<{ size?: number }>;
 }> = [
+  // The anniversary WhatsApp send: daily limit, send time, last day. Admins land here.
+  { tab: 'anniversary', permission: null, adminOnly: true, label: 'Anniversary Offer', icon: Gift },
   { tab: 'campaigns', permission: 'campaign_manager', label: 'Campaign Manager', icon: LayoutDashboard },
   { tab: 'emails', permission: 'email_campaign', label: 'Email Campaigns', icon: Mail },
   { tab: 'whatsapp', permission: 'whatsapp_campaign', label: 'WhatsApp Campaigns', icon: MessageCircle },
@@ -135,8 +142,9 @@ export default function CrmDashboardPage() {
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
 
-  const canSee = useCallback((permission: CrmPermission | null) => permission === null || hasPermission(permission), [hasPermission]);
-  const allowedTabs = useMemo(() => TAB_CONFIG.filter((t) => canSee(t.permission)), [canSee]);
+  const isAdmin = isCrmAdminUser(user);
+  const canSee = useCallback((permission: CrmPermission | null, adminOnly = false) => (!adminOnly || isAdmin) && (permission === null || hasPermission(permission)), [hasPermission, isAdmin]);
+  const allowedTabs = useMemo(() => TAB_CONFIG.filter((t) => canSee(t.permission, t.adminOnly)), [canSee]);
 
   // The Discord call reminder links to /?tab=sales_allocation&id=..., so honour ?tab= once on load.
   const [activeTab, setActiveTab] = useState<Tab>(() => {
@@ -146,12 +154,12 @@ export default function CrmDashboardPage() {
     } catch {
       /* no window.location in odd embeds; fall through */
     }
-    return 'campaigns';
+    return isAdmin ? 'anniversary' : 'campaigns';
   });
 
   const safeSetActiveTab = (tab: Tab) => {
     const cfg = TAB_CONFIG.find((t) => t.tab === tab);
-    if (!cfg || !canSee(cfg.permission)) return;
+    if (!cfg || !canSee(cfg.permission, cfg.adminOnly)) return;
     setShowSessions(false);
     setActiveTab(tab);
   };
@@ -546,6 +554,11 @@ export default function CrmDashboardPage() {
                 {activeTab === 'sales_allocation' && (
                   <AttendanceErrorBoundary label="Lead Allocation">
                     <SalesAllocationView />
+                  </AttendanceErrorBoundary>
+                )}
+                {activeTab === 'anniversary' && (
+                  <AttendanceErrorBoundary label="Anniversary Offer">
+                    <AnniversaryView />
                   </AttendanceErrorBoundary>
                 )}
                 {activeTab === 'leave' && (
