@@ -1,32 +1,21 @@
+import { useEffect } from 'react';
+
 interface LoadErrorProps {
-  /** Short, user-facing sentence. Never pass raw server or status text here. */
+  /** Short sentence describing what failed. Goes to the console only. */
   message?: string;
-  onRetry: () => void;
+  /** Kept so call sites stay unchanged; the banner is hidden, so nothing triggers it. */
+  onRetry?: () => void;
   retrying?: boolean;
   className?: string;
 }
 
-/** Shared banner for failed data loads: a plain message and a Retry button, no status codes. */
-export default function LoadError({
-  message = "Couldn't load this right now. Please try again.",
-  onRetry,
-  retrying = false,
-  className = '',
-}: LoadErrorProps) {
-  return (
-    <div
-      role="alert"
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-700 ${className}`}
-    >
-      <span>{message}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={retrying}
-        className="rounded-lg bg-orange-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {retrying ? 'Retrying…' : 'Retry'}
-      </button>
-    </div>
-  );
+/**
+ * A failed data load is logged to the console and shows nothing on screen. People refresh the page by hand.
+ * Every view that loads data goes through this, so one change here hides the banner everywhere.
+ */
+export default function LoadError({ message = "Couldn't load this right now." }: LoadErrorProps) {
+  useEffect(() => {
+    console.error(`[load error] ${message}`);
+  }, [message]);
+  return null;
 }
