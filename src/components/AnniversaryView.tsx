@@ -99,7 +99,7 @@ export default function AnniversaryView() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Anniversary offer</h1>
             <p className="text-sm text-slate-500">
-              WhatsApp template <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">{data.template}</code>, sent to leads rated Sep to Nov.
+              WhatsApp template <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">{data.template}</code>: asks them to book a call. Sent to leads rated Sep to Nov.
             </p>
           </div>
         </div>
@@ -170,7 +170,7 @@ export default function AnniversaryView() {
         </div>
 
         <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-          The message tells people the plan pricing is confirmed until <strong>{form.endDate ? words(form.endDate) : '...'}</strong>.
+          Messages go out until <strong>{form.endDate ? words(form.endDate) : '...'}</strong>, then it stops on its own.
           {' '}
           {data.nextSend && s.enabled
             ? <>Next send: <strong>{words(data.nextSend.day)}, {clock12(data.nextSend.time)} IST</strong>{daysLeft > 0 ? `, about ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} to finish the list at ${nice(s.dailyLimit)} a day` : ''}.</>

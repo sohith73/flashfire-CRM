@@ -11,7 +11,7 @@ const status = (over: Partial<AnniversaryStatus> = {}): AnniversaryStatus => ({
   success: true,
   settings: { enabled: true, dailyLimit: 200, sendTime: '19:00', endDate: '2026-12-21' },
   expiryText: '21 December 2026',
-  template: 'anniversary_plan_update_u',
+  template: 'anniversary_book_call_u',
   audience: { total: 830, rated: 925, paidSkipped: 88, badPhone: 0 },
   pending: { total: 630, hot: 88, warm: 362, cold: 180 },
   sent: { total: 200, today: 200, failed: 2 },
@@ -47,14 +47,14 @@ function setup(initial: AnniversaryStatus) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AnniversaryView', () => {
-  it('shows the numbers, the end date in words and when the next batch goes', async () => {
+  it('shows the numbers, the last day in words and when the next batch goes', async () => {
     setup(status());
     expect(await screen.findByText('Anniversary offer')).toBeInTheDocument();
     expect(screen.getByText('Sent today').parentElement).toHaveTextContent('200');
     expect(screen.getByText('Left to send').parentElement).toHaveTextContent('630');
     expect(screen.getByText(/88 hot, 362 warm, 180 cold/)).toBeInTheDocument();
     expect(screen.getByTestId('anniversary-state')).toHaveTextContent('Sending daily');
-    expect(screen.getByText(/pricing is confirmed until/).textContent).toMatch(/21 December 2026/);
+    expect(screen.getByText(/Messages go out until/).textContent).toMatch(/21 December 2026/);
     expect(screen.getByText(/Next send:/).textContent).toMatch(/15 December 2026, 7:00 PM IST/);
     expect(screen.getByText('447000000001')).toBeInTheDocument();
   });
