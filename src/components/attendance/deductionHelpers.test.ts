@@ -19,6 +19,7 @@ import {
   monthLabel,
   offsetFromStart,
   reasonProblem,
+  reasonTitle,
   shiftMonth,
   tierText,
   voidReasonText,
@@ -62,6 +63,28 @@ describe('seenFacts', () => {
     expect(staff).toMatch(/shared team account \("FLASHFIRE"\) was in this meeting/);
     const ext = seenFacts({ ...base, evidence: { ...base.evidence, signals: [], extensionInCall: { firstAt: '2026-10-20T19:00:00.000Z', lastAt: '2026-10-20T19:20:00.000Z' } } } as typeof missedActive).join(' ');
     expect(ext).toMatch(/own extension reported them in this meeting's call/);
+  });
+
+  it('explains a left-early fine: joined before the start, was gone within seconds, never came back', () => {
+    const start = missedActive.evidence.scheduledStart;
+    const t = (ms: number) => new Date(Date.parse(start) + ms).toISOString();
+    const d = {
+      ...missedActive,
+      attendance: { status: 'present', verdict: 'absent', joinDevice: 'pc', joinDeviceReason: null, joinedAt: t(-120000), leftAt: t(-115000), lateByMs: -120000, timeSpentMs: 5000, verified: true },
+      evidence: { ...missedActive.evidence, absentReason: 'left_early', stayMs: 0 },
+    } as typeof missedActive;
+    const facts = seenFacts(d).join(' ');
+    expect(facts).toMatch(/out of the call before staying 2 minutes after the/);
+    expect(facts).toMatch(/Time in the call after the start: none/);
+    expect(facts).toMatch(/2m before the start/);
+    expect(facts).toMatch(/after 5s in the call/);
+    expect(facts).not.toMatch(/after the one minute window/);
+    expect(reasonTitle(d)).toBe('left the meeting before the minimum stay');
+    expect(whyText(d)).toMatch(/seen in time, but was out of the call/);
+  });
+
+  it('keeps the no-signal wording when the reason is not left early', () => {
+    expect(reasonTitle(missedActive)).toBe('not seen in the meeting');
   });
 
   it('gives nothing for a manual mark, the person\'s own reason is shown instead', () => {

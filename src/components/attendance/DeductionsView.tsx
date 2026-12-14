@@ -24,7 +24,7 @@ import {
   rowSource,
   rowOrigin,
   seenFacts,
-  RULE_REASON_TITLE,
+  reasonTitle,
   CONTACT_LINE,
   RULES,
   STATUS_CHIP,
@@ -195,7 +195,7 @@ function WhyNote({ d, admin }: { d: Deduction; admin: boolean }) {
   return (
     <div className="mt-1.5 max-w-md text-[11px] leading-snug text-slate-600" data-testid="why-note">
       <p className="font-semibold text-slate-700">
-        Why: {rowOrigin(d) === 'manual' ? 'marked absent' : RULE_REASON_TITLE[d.rule]}
+        Why: {rowOrigin(d) === 'manual' ? 'marked absent' : reasonTitle(d)}
       </p>
       {manualReason && <p>{manualReason}</p>}
       {facts.map((f) => (
