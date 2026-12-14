@@ -123,6 +123,9 @@ export function whyText(d: Deduction): string {
   }
   switch (d.rule) {
     case 'missed_meeting':
+      if (d.evidence.absentReason === 'left_early') {
+        return `The BDA was seen in time, but was out of the call before staying ${MIN_STAY_MINUTES} minutes after the scheduled start.`;
+      }
       return 'No presence signal arrived before the mark window closed one minute after the scheduled start.';
     case 'no_show_not_called':
       return 'The client did not show up and no outbound call to the client was placed within 30 minutes of the scheduled start.';
@@ -169,13 +172,20 @@ export function seenFacts(d: Deduction): string[] {
   }
   if (d.rule === 'missed_meeting') {
     const signals = d.evidence.signals ?? [];
-    if (signals.length === 0) facts.push('No presence signal arrived before the window closed, one minute after the start.');
+    if (d.evidence.absentReason === 'left_early') {
+      const stay = Math.max(0, Math.round((d.evidence.stayMs ?? 0) / 1000));
+      facts.push(`They were seen in time, but were out of the call before staying ${MIN_STAY_MINUTES} minutes after the ${clock(d.evidence.scheduledStart)} start. Time in the call after the start: ${stay === 0 ? 'none' : `${stay}s`}.`);
+    } else if (signals.length === 0) facts.push('No presence signal arrived before the window closed, one minute after the start.');
     else facts.push('A signal arrived, but after the one minute window had closed.');
   }
   if (a?.joinedAt) {
     const device = joinedFrom(a);
     const late = a.lateByMs != null && a.lateByMs > 0 ? `, ${Math.max(1, Math.round(a.lateByMs / 60000))}m after the start` : '';
-    facts.push(`Google Meet shows a join${device ? ` ${device}` : ''} at ${clock(a.joinedAt)}${late}.`);
+    const early = a.lateByMs != null && a.lateByMs < 0 ? `, ${Math.max(1, Math.round(-a.lateByMs / 60000))}m before the start` : '';
+    facts.push(`Google Meet shows a join${device ? ` ${device}` : ''} at ${clock(a.joinedAt)}${late}${early}.`);
+    if (d.evidence.absentReason === 'left_early' && a.leftAt) {
+      facts.push(`Left the call at ${clock(a.leftAt)}${a.timeSpentMs > 0 ? `, after ${a.timeSpentMs < 60000 ? `${Math.max(1, Math.round(a.timeSpentMs / 1000))}s` : `${Math.round(a.timeSpentMs / 60000)}m`} in the call` : ''}.`);
+    }
     if (a.joinDevice === 'mobile' || a.joinDevice === 'phone_dial_in') {
       facts.push('The attendance extension runs on the PC, so it cannot report a join from a phone.');
     }
@@ -189,6 +199,15 @@ export function seenFacts(d: Deduction): string[] {
 }
 
 /** Short headline for each automatic rule, shown after "Why:" in the ledger row. */
+/** The reason shown after "Why:", which for a missed meeting can be more specific than the rule. */
+export function reasonTitle(d: Deduction): string {
+  if (d.rule === 'missed_meeting' && d.evidence.absentReason === 'left_early') return 'left the meeting before the minimum stay';
+  return RULE_REASON_TITLE[d.rule];
+}
+
+/** Minutes a BDA must be in the call after the scheduled start (backend AttendanceStay MIN_STAY_MS). */
+const MIN_STAY_MINUTES = 2;
+
 export const RULE_REASON_TITLE: Record<DeductionRule, string> = {
   missed_meeting: 'not seen in the meeting',
   no_show_not_called: 'client did not show and was not called',

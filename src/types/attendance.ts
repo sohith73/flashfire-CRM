@@ -131,6 +131,8 @@ export interface DeductionAttendance {
   joinDevice: JoinDevice | null;
   joinDeviceReason: string | null;
   joinedAt: string | null;
+  /** When the BDA last left the call, if they did. */
+  leftAt?: string | null;
   lateByMs: number | null;
   timeSpentMs: number;
   verified: boolean;
@@ -162,6 +164,10 @@ export interface Deduction {
     unattributedStaff?: { displayName: string | null }[];
     /** When the BDA's own extension reported them in this meeting's call. Also holds the fine for review. */
     extensionInCall?: { firstAt: string; lastAt: string } | null;
+    /** missed_meeting only. 'no_signal': never seen in time. 'left_early': in time, but out of the call before the minimum stay after the start. */
+    absentReason?: 'no_signal' | 'left_early' | null;
+    /** Time in the call after the scheduled start, in ms, when the reason is left_early. */
+    stayMs?: number | null;
   };
   waivedBy: string | null; // Admin who waived (approved the fine)
   waivedByName: string | null;
