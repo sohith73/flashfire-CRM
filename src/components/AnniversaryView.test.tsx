@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,17 @@ const status = (over: Partial<AnniversaryStatus> = {}): AnniversaryStatus => ({
   sent: { total: 200, today: 200, failed: 2 },
   lastRunDay: '2026-12-14',
   nextSend: { day: '2026-12-15', time: '19:00' },
+  insights: {
+    since: '2026-12-14T15:00:00.000Z',
+    clicks: { channels: { whatsapp: { visits: 61, people: 55 }, email: { visits: 4, people: 3 } }, clickedLeads: 0, tagged: 2 },
+    booked: 5,
+    paid: 1,
+    byTemp: { hot: { sent: 188, clicked: 0, booked: 3, paid: 1 }, warm: { sent: 461, clicked: 0, booked: 2, paid: 0 }, cold: { sent: 180, clicked: 0, booked: 0, paid: 0 } },
+    months: [
+      { key: '2026-06', completed: 93, hot: 0, warm: 2, cold: 0, unrated: 91, sent: 2, pending: 0 },
+      { key: '2026-08', completed: 221, hot: 69, warm: 103, cold: 18, unrated: 31, sent: 35, pending: 116 },
+    ],
+  },
   recentFailures: [{ phone: '447000000001', error: 'not on WhatsApp', at: '2026-12-14T13:30:00.000Z', attempts: 1 }],
   ...over,
 });
@@ -57,6 +68,26 @@ describe('AnniversaryView', () => {
     expect(screen.getByText(/Messages go out until/).textContent).toMatch(/21 December 2026/);
     expect(screen.getByText(/Next send:/).textContent).toMatch(/15 December 2026, 7:00 PM IST/);
     expect(screen.getByText('447000000001')).toBeInTheDocument();
+  });
+
+  it('shows who opened and booked, by rating and by month', async () => {
+    setup(status());
+    const results = await screen.findByRole('region', { name: 'Results' });
+    expect(results.textContent).toMatch(/Opened the link58/);
+    expect(results.textContent).toMatch(/Booked a call5/);
+    expect(results.textContent).toMatch(/WhatsApp 61 visits from 55 people/);
+    expect(results.textContent).toMatch(/cannot say which lead opened it/);
+    const rating = screen.getByRole('region', { name: 'By rating' });
+    expect(within(rating).getByRole('row', { name: /hot 188 0 3 1/i })).toBeInTheDocument();
+    const months = screen.getByRole('region', { name: 'By month' });
+    expect(within(months).getByRole('row', { name: /June 93 0 2 0 91 2 0/ })).toBeInTheDocument();
+    expect(within(months).getByRole('row', { name: /August 221 69 103 18 31 35 116/ })).toBeInTheDocument();
+  });
+
+  it('still renders when the backend could not work out the results', async () => {
+    setup(status({ insights: null }));
+    expect(await screen.findByText('Anniversary offer')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
   });
 
   it('saves a new daily limit, time and last day in one request', async () => {

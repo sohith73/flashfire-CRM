@@ -3,7 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { Gift } from 'lucide-react';
 import { useCrmAuth } from '../auth/CrmAuthContext';
 import { useAnniversary, useSaveAnniversary } from '../api/anniversary';
-import type { AnniversarySettings } from '../types/anniversary';
+import type { AnniversaryInsights, AnniversarySettings } from '../types/anniversary';
 
 const nice = (n: number) => n.toLocaleString('en-IN');
 
@@ -28,6 +28,96 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
       <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
+  );
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (key: string) => MONTH_NAMES[Number(key.slice(5, 7)) - 1] ?? key;
+const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 1000) / 10}%` : '0%');
+
+function Results({ ins, sent }: { ins: AnniversaryInsights; sent: number }) {
+  const wa = ins.clicks.channels.whatsapp ?? { visits: 0, people: 0 };
+  const em = ins.clicks.channels.email ?? { visits: 0, people: 0 };
+  const hasNoClickData = ins.clicks.clickedLeads === 0;
+  return (
+    <>
+      <section aria-label="Results" className="space-y-3">
+        <h2 className="text-base font-semibold text-slate-900">Results so far</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Opened the link" value={nice(wa.people + em.people)} hint={`${pct(wa.people + em.people, sent)} of ${nice(sent)} sent`} />
+          <Stat label="Booked a call" value={nice(ins.booked)} hint="new booking after the message" />
+          <Stat label="Paid" value={nice(ins.paid)} hint="messaged, now a paid client" />
+          <Stat label="Tagged bookings" value={nice(ins.clicks.tagged)} hint="booking carries the anniversary tag" />
+        </div>
+        <p className="text-xs text-slate-500">
+          Link opens: WhatsApp {nice(wa.visits)} visits from {nice(wa.people)} people, email {nice(em.visits)} visits from {nice(em.people)} people.
+          {hasNoClickData && ' We cannot say which lead opened it for messages already sent, only how many people. Messages sent from now on carry a per-lead tag, so those show up by name.'}
+        </p>
+      </section>
+
+      <section aria-label="By rating" className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-semibold text-slate-900">By rating</h2>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                <th scope="col" className="py-2 pr-4 font-semibold">Rating</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Sent</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Opened (named)</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Booked</th>
+                <th scope="col" className="py-2 text-right font-semibold">Paid</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 tabular-nums">
+              {(['hot', 'warm', 'cold'] as const).map((t) => (
+                <tr key={t}>
+                  <th scope="row" className="py-2 pr-4 text-left font-medium capitalize text-slate-800">{t}</th>
+                  <td className="py-2 pr-4 text-right">{nice(ins.byTemp[t].sent)}</td>
+                  <td className="py-2 pr-4 text-right">{nice(ins.byTemp[t].clicked)}</td>
+                  <td className="py-2 pr-4 text-right">{nice(ins.byTemp[t].booked)}</td>
+                  <td className="py-2 text-right">{nice(ins.byTemp[t].paid)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-label="By month" className="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-semibold text-slate-900">By month of the call</h2>
+        <p className="mt-1 text-sm text-slate-500">Completed calls, how many were rated hot, warm or cold, and how many of those were sent or are still waiting. Calls nobody rated cannot be sent to.</p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                <th scope="col" className="py-2 pr-4 font-semibold">Month</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Completed</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Hot</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Warm</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Cold</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Not rated</th>
+                <th scope="col" className="py-2 pr-4 text-right font-semibold">Sent</th>
+                <th scope="col" className="py-2 text-right font-semibold">Waiting</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 tabular-nums">
+              {ins.months.map((m) => (
+                <tr key={m.key}>
+                  <th scope="row" className="py-2 pr-4 text-left font-medium text-slate-800">{monthName(m.key)}</th>
+                  <td className="py-2 pr-4 text-right">{nice(m.completed)}</td>
+                  <td className="py-2 pr-4 text-right">{nice(m.hot)}</td>
+                  <td className="py-2 pr-4 text-right">{nice(m.warm)}</td>
+                  <td className="py-2 pr-4 text-right">{nice(m.cold)}</td>
+                  <td className="py-2 pr-4 text-right text-slate-500">{nice(m.unrated)}</td>
+                  <td className="py-2 pr-4 text-right">{nice(m.sent)}</td>
+                  <td className="py-2 text-right">{nice(m.pending)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -99,7 +189,7 @@ export default function AnniversaryView() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Anniversary offer</h1>
             <p className="text-sm text-slate-500">
-              WhatsApp template <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">{data.template}</code>: asks them to book a call. Sent to leads rated Sep to Nov.
+              WhatsApp template <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">{data.template}</code>: asks them to book a call. Sent to leads rated Aug to Nov.
             </p>
           </div>
         </div>
@@ -116,6 +206,8 @@ export default function AnniversaryView() {
         />
         <Stat label="Failed" value={nice(data.sent.failed)} hint="retried on later days" />
       </section>
+
+      {data.insights && <Results ins={data.insights} sent={data.sent.total} />}
 
       <section aria-label="Settings" className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between gap-3">
@@ -203,7 +295,7 @@ export default function AnniversaryView() {
       <section aria-label="Audience" className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-base font-semibold text-slate-900">Who gets it</h2>
         <p className="mt-1 text-sm text-slate-600">
-          {nice(data.audience.total)} people, from {nice(data.audience.rated)} leads rated hot, warm or cold between 1 Sep and 30 Nov.
+          {nice(data.audience.total)} people, from {nice(data.audience.rated)} leads rated hot, warm or cold between 1 Aug and 30 Nov.
           Skipped: {nice(data.audience.paidSkipped)} who already paid, and {nice(data.audience.badPhone)} with no usable phone.
           Hot goes first, then warm, then cold. Nobody is messaged twice.
         </p>
